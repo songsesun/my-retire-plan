@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>부부 합산 은퇴 파이프라인 대시보드 (TDF 적용)</title>
+    <style>
+        :root {
+            --bg-base: #0b0f19;
+            --bg-card: #151b28;
+            --border-color: #262f40;
+            --text-main: #e2e8f0;
+            --text-sub: #94a3b8;
+            --accent-yellow: #facc15;
+            --accent-purple: #c084fc;
+            --accent-green: #4ade80;
+            --accent-blue: #38bdf8;
+            --accent-red: #f87171;
+            --accent-orange: #fb923c;
+        }
+
+        body { font-family: 'Pretendard', 'Malgun Gothic', sans-serif; background-color: var(--bg-base); color: var(--text-main); margin: 0; padding: 20px; font-size: 14px; }
+        .dashboard { max-width: 1100px; margin: auto; }
+        
+        .header { border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
+        h1 { margin: 0; font-size: 24px; font-weight: bold; }
+        .badge { background-color: var(--accent-orange); color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; margin-left: 10px; vertical-align: middle; }
+        
+        .summary-bar { display: flex; gap: 20px; background-color: var(--bg-card); padding: 20px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 25px; flex-wrap: wrap; align-items: center; }
+        .summary-item { flex: 1; min-width: 150px; border-right: 1px solid var(--border-color); padding-right: 15px; }
+        .summary-item:last-child { border-right: none; }
+        .summary-label { font-size: 12px; color: var(--text-sub); margin-bottom: 8px; }
+        .summary-value { font-size: 22px; font-weight: bold; color: var(--accent-yellow); }
+        .summary-value.green { color: var(--accent-green); }
+        .summary-value.blue { color: var(--accent-blue); }
+
+        .section-title { font-size: 16px; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; font-weight: bold; }
+        .section-title::before { content: '■'; font-size: 12px; color: var(--accent-yellow); }
+
+        .grid-4col { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 15px; margin-bottom: 25px; }
+        .card { background-color: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 20px; }
+        
+        .card h3 { margin-top: 0; font-size: 15px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center;}
+        .card h3 span { font-size: 11px; background: rgba(255,255,255,0.1); padding: 3px 6px; border-radius: 4px; }
+        
+        .input-group { margin-bottom: 12px; }
+        label { display: block; margin-bottom: 6px; color: var(--text-sub); font-size: 12px; }
+        input[type="number"], input[type="text"] { width: 100%; padding: 10px; background-color: #05080f; border: 1px solid var(--border-color); color: var(--text-main); border-radius: 4px; box-sizing: border-box; font-family: inherit; }
+        input[type="number"]:focus, input[type="text"]:focus { outline: none; border-color: var(--accent-blue); }
+
+        .table-container { background-color: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 20px; margin-bottom: 25px; overflow-x: auto;}
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px 10px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        th { color: var(--text-sub); font-size: 12px; font-weight: normal; }
+        td input { background-color: transparent; border: 1px solid transparent; border-bottom: 1px solid var(--border-color); padding: 5px; width: 80px; color: var(--text-main); }
+        td input:focus { border-bottom: 1px solid var(--accent-blue); background-color: #05080f; }
+        .btn-del { background-color: transparent; border: 1px solid var(--accent-red); color: var(--accent-red); border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+        .btn-add { background-color: transparent; border: 1px dashed var(--text-sub); color: var(--text-sub); padding: 10px; width: 100%; border-radius: 4px; margin-top: 10px; cursor: pointer; transition: 0.2s; }
+        .btn-add:hover { border-color: var(--text-main); color: var(--text-main); }
+
+        .controls { display: flex; gap: 20px; align-items: flex-end; background-color: var(--bg-card); padding: 20px; border-radius: 8px; border: 1px solid var(--border-color); }
+        .controls .input-group { margin-bottom: 0; flex: 1; }
+        .btn-run { background-color: var(--accent-orange); color: #000; font-weight: bold; border: none; padding: 15px 30px; border-radius: 4px; cursor: pointer; font-size: 16px; flex: 1.5; transition: 0.2s; }
+        .btn-run:hover { background-color: #f97316; }
+        
+        .toggle-label { display: flex; align-items: center; gap: 8px; color: var(--accent-blue); font-size: 13px; cursor: pointer; margin-top: 10px; }
+        .toggle-label.glide { color: var(--accent-orange); font-weight: bold; background: rgba(251, 146, 60, 0.1); padding: 10px; border-radius: 4px; border: 1px solid rgba(251, 146, 60, 0.3); }
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <div class="header">
+        <h1>📊 부부 합산 은퇴 파이프라인 시뮬레이터 <span class="badge">V10: 자산배분 & 확정연금</span></h1>
+    </div>
+
+    <div class="summary-bar" id="resultSummary" style="display: none;">
+        <div class="summary-item">
+            <div class="summary-label">부부 총 투입 원금</div>
+            <div class="summary-value" id="topPrincipal">0원</div>
+        </div>
+        <div class="summary-item">
+            <div class="summary-label">누적 세액공제 혜택</div>
+            <div class="summary-value blue" id="topTax">0원</div>
+        </div>
+        <div class="summary-item">
+            <div class="summary-label">은퇴 시 최종 종합 자산</div>
+            <div class="summary-value green" id="topAsset">0원</div>
+        </div>
+        <div class="summary-item" style="border: none;">
+            <div class="summary-label">은퇴 후 총 월 수령액 (실질 체감)</div>
+            <div class="summary-value" id="topMonthly" style="color: var(--accent-purple);">0원 / 월</div>
+        </div>
+    </div>
+
+    <div class="section-title">1. 기존 자산 및 투자 계좌 (단위: 만 원)</div>
+    <div class="grid-4col">
+        <div class="card" style="border-top: 3px solid var(--accent-purple);">
+            <h3 style="color: var(--accent-purple);">가족 보유 자산 <span>부부합산</span></h3>
+            <div class="input-group"><label>내 예금/현금 잔액</label><input type="number" id="assetCash" value="0"></div>
+            <div class="input-group"><label>배우자 예금/투자금 현재 잔액</label><input type="number" id="wifeAsset" value="5000"></div>
+        </div>
+        <div class="card" style="border-top: 3px solid var(--accent-green);">
+            <h3 style="color: var(--accent-green);">연금저축 / IRP <span>세액공제</span></h3>
+            <div class="input-group"><label>현재 연금/IRP 잔액</label><input type="number" id="assetIRP" value="3500"></div>
+            <div class="input-group"><label>연간 추가 납입액</label><input type="number" id="annualPension" value="1800"></div>
+        </div>
+        <div class="card" style="border-top: 3px solid var(--accent-blue);">
+            <h3 style="color: var(--accent-blue);">ISA / DC형 <span>분리과세</span></h3>
+            <div class="input-group"><label>현재 잔액 합계</label><input type="number" id="assetISA" value="3000"></div>
+            <div class="input-group"><label>연간 추가 납입액</label><input type="number" id="annualISA" value="1000"></div>
+        </div>
+        <div class="card" style="border-top: 3px solid var(--text-main);">
+            <h3 style="color: var(--text-main);">부동산 / 이벤트 <span>목돈/매각</span></h3>
+            <div class="input-group"><label>현재 부동산 시세 (예: 범지기마을)</label><input type="number" id="assetRealEstate" value="60000"></div>
+            <div class="input-group"><label>미래 목돈 투입액 (년 뒤)</label>
+                <div style="display:flex; gap:10px;">
+                    <input type="number" id="lumpSum" value="0" placeholder="금액">
+                    <input type="number" id="lumpSumYear" value="5" placeholder="년 뒤" style="width: 70px;">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="section-title">2. 확정 연금 및 개인 연금 (단위: 만 원 / 월)</div>
+    <div class="grid-4col">
+        <div class="card" style="border-top: 3px solid #f87171;">
+            <h3 style="color: #f87171;">국민/직역 연금 <span>65세 수령</span></h3>
+            <div class="input-group"><label>내 국민연금 예상액 (월)</label><input type="number" id="publicPension" value="150"></div>
+            <div class="input-group"><label>배우자 국민연금 예상액 (월)</label><input type="number" id="wifePension" value="50"></div>
+        </div>
+        <div class="card" style="border-top: 3px solid var(--accent-yellow);">
+            <h3 style="color: var(--accent-yellow);">개인 연금 <span>수기 입력</span></h3>
+            <div class="input-group"><label>현재 납입 중인 금액 (월)</label><input type="number" id="privatePensionPay" value="30"></div>
+            <div class="input-group"><label>완납 후 예상 수령액 (월)</label><input type="number" id="privatePensionReceive" value="50"></div>
+        </div>
+    </div>
+
+    <div class="section-title">3. 계좌별 ETF 포트폴리오 현황 (보수적 수익률)</div>
+    <div class="table-container">
+        <table id="etfTable">
+            <thead>
+                <tr>
+                    <th style="width:20%;">ETF 종목명</th>
+                    <th style="width:15%;">현재 보유액</th>
+                    <th style="width:15%;">월 납입액</th>
+                    <th style="width:15%;">보수적 수익(%)</th>
+                    <th style="width:15%;">연 배당률(%)</th>
+                    <th style="width:10%;">관리</th>
+                </tr>
+            </thead>
+            <tbody id="etfBody"></tbody>
+        </table>
+        <button class="btn-add" onclick="addEtfRow()">+ ETF 종목 추가하기</button>
+        <div style="margin-top: 15px;">
+            <label class="toggle-label"><input type="checkbox" id="dripCheck" checked> 배당금 전액 재투자 (DRIP) 활성화</label>
+            <label class="toggle-label glide"><input type="checkbox" id="glidePathCheck" checked> 🛡️ 자산 배분 안정화 (TDF): 은퇴 5년 전, 위험 자산(ETF)의 50%를 안전 자산으로 자동 전환합니다.</label>
+        </div>
+    </div>
+
+    <div class="section-title">4. 시뮬레이션 환경 변수 설정</div>
+    <div class="controls">
+        <div class="input-group"><label>총 투자 기간 (년)</label><input type="number" id="years" value="20"></div>
+        <div class="input-group"><label>예상 물가 상승률 (%)</label><input type="number" id="inflation" value="2.5" step="0.1"></div>
+        <div class="input-group"><label>기타/안전 자산 수익률(%)</label><input type="number" id="baseRate" value="3.5" step="0.1"></div>
+        <div class="input-group"><label>은퇴 후 인출률 (%)</label><input type="number" id="withdrawalRate" value="4" step="0.1"></div>
+        <button class="btn-run" onclick="calculate()">🚀 부부 합산 시뮬레이션 실행</button>
+    </div>
+</div>
+
+<script>
+    let etfDataList = [
+        { name: 'QLD (나스닥 2배)', current: 338, monthly: 42, growth: 6.0, div: 0.2 },
+        { name: 'SPYM (S&P 미니)', current: 227, monthly: 42, growth: 5.0, div: 1.5 },
+        { name: 'SPYG (S&P 성장)', current: 270, monthly: 42, growth: 6.0, div: 1.0 },
+        { name: 'SMH (반도체)', current: 349, monthly: 42, growth: 7.0, div: 0.5 },
+        { name: 'SCHD (배당성장)', current: 463, monthly: 42, growth: 4.0, div: 3.5 }
+    ];
+
+    function renderTable() {
+        const tbody = document.getElementById('etfBody');
+        tbody.innerHTML = '';
+        etfDataList.forEach((etf, index) => {
+            let tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><input type="text" id="name_${index}" value="${etf.name}" style="width:100%;"></td>
+                <td><input type="number" id="current_${index}" value="${etf.current}"></td>
+                <td><input type="number" id="monthly_${index}" value="${etf.monthly}"></td>
+                <td><input type="number" id="growth_${index}" value="${etf.growth}" step="0.1" style="color:var(--accent-red);"></td>
+                <td><input type="number" id="div_${index}" value="${etf.div}" step="0.1" style="color:var(--accent-blue);"></td>
+                <td><button class="btn-del" onclick="removeRow(${index})">삭제</button></td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function addEtfRow() { etfDataList.push({ name: '', current: 0, monthly: 42, growth: 5, div: 1 }); renderTable(); }
+    function removeRow(index) { etfDataList.splice(index, 1); renderTable(); }
+    window.onload = renderTable;
+
+    function calculate() {
+        let years = parseInt(document.getElementById('years').value) || 0;
+        let inflation = parseFloat(document.getElementById('inflation').value) / 100;
+        let baseRate = parseFloat(document.getElementById('baseRate').value) / 100;
+        let withdrawalRate = parseFloat(document.getElementById('withdrawalRate').value) / 100;
+        let isDrip = document.getElementById('dripCheck').checked;
+        let glidePath = document.getElementById('glidePathCheck').checked;
+
+        let totalPrincipal = 0;
+        let totalFinalValue = 0;
+        let totalUnreinvestedDiv = 0;
+
+        // 1. ETF 계산 및 TDF(Glide Path) 로직 적용
+        const rows = document.getElementById('etfBody').children;
+        for(let i=0; i<rows.length; i++){
+            let current = (parseFloat(document.getElementById(`current_${i}`).value) || 0) * 10000;
+            let monthly = (parseFloat(document.getElementById(`monthly_${i}`).value) || 0) * 10000;
+            let growth = (parseFloat(document.getElementById(`growth_${i}`).value) || 0) / 100;
+            let divRate = (parseFloat(document.getElementById(`div_${i}`).value) || 0) / 100;
+            
+            totalPrincipal += current + (monthly * 12 * years);
+            let value = current; let accDiv = 0; let safeBucket = 0;
+            
+            for(let y=1; y<=years; y++){
+                let yearlyContribution = monthly * 12;
+                value += (value * growth) + (yearlyContribution * (growth / 2)) + yearlyContribution;
+                let dividend = value * divRate;
+                if(isDrip) value += dividend; else accDiv += dividend;
+
+                // 은퇴 5년 전, 위험 자산의 50%를 안전 자산으로 편입 (수익률 방어)
+                if(glidePath && y === years - 5) {
+                    safeBucket += value * 0.5;
+                    value = value * 0.5;
+                }
+                
+                // 안전 자산 버킷은 기본 수익률로 굴러감
+                if(safeBucket > 0) {
+                    safeBucket += safeBucket * baseRate;
+                }
+            }
+            totalFinalValue += value + safeBucket; 
+            totalUnreinvestedDiv += accDiv;
+        }
+        totalFinalValue += totalUnreinvestedDiv;
+
+        // 2. 일반/기타 자산 계산 (배우자 자산 포함)
+        let cash = (parseFloat(document.getElementById('assetCash').value) || 0) * 10000;
+        let wifeAsset = (parseFloat(document.getElementById('wifeAsset').value) || 0) * 10000;
+        let realEstate = (parseFloat(document.getElementById('assetRealEstate').value) || 0) * 10000;
+        let irp = (parseFloat(document.getElementById('assetIRP').value) || 0) * 10000;
+        let isa = (parseFloat(document.getElementById('assetISA').value) || 0) * 10000;
+
+        totalPrincipal += cash + wifeAsset + realEstate + irp + isa;
+        totalFinalValue += cash * Math.pow(1 + 0.02, years);
+        totalFinalValue += wifeAsset * Math.pow(1 + baseRate, years); // 배우자 자산 복리
+        totalFinalValue += realEstate * Math.pow(1 + inflation, years); // 부동산 물가상어
+        totalFinalValue += (irp + isa) * Math.pow(1 + baseRate, years);
+
+        // 3. 연간 납입, 목돈 및 개인연금 원금 추가
+        let annualPension = (parseFloat(document.getElementById('annualPension').value) || 0) * 10000;
+        let annualISA = (parseFloat(document.getElementById('annualISA').value) || 0) * 10000;
+        let lumpSum = (parseFloat(document.getElementById('lumpSum').value) || 0) * 10000;
+        let lumpSumYear = parseInt(document.getElementById('lumpSumYear').value) || 0;
+        let privatePensionPay = (parseFloat(document.getElementById('privatePensionPay').value) || 0) * 10000;
+
+        totalPrincipal += (annualPension + annualISA) * years + lumpSum + (privatePensionPay * 12 * years);
+        for (let i = 1; i <= years; i++) { totalFinalValue += (annualPension + annualISA) * Math.pow(1 + baseRate, years - i + 1); }
+        if (lumpSum > 0 && lumpSumYear <= years) { totalFinalValue += lumpSum * Math.pow(1 + baseRate, years - lumpSumYear); }
+
+        // 4. 연금 수령액 합산 (국민연금 + 배우자연금 + 개인연금)
+        let publicPension = (parseFloat(document.getElementById('publicPension').value) || 0) * 10000;
+        let wifePension = (parseFloat(document.getElementById('wifePension').value) || 0) * 10000;
+        let privatePensionReceive = (parseFloat(document.getElementById('privatePensionReceive').value) || 0) * 10000;
+        
+        let totalFixedMonthlyPension = publicPension + wifePension + privatePensionReceive;
+
+        // 5. 물가 할인 및 월 수령액 계산
+        let totalTaxRefund = Math.min(annualPension, 9000000) * 0.132 * years;
+        let inflationDiscountFactor = Math.pow(1 + inflation, years);
+        
+        let assetMonthlyIncome = (totalFinalValue * withdrawalRate) / 12; // 자산에서 빼쓰는 돈
+        let nominalTotalMonthly = assetMonthlyIncome + totalFixedMonthlyPension; // 자산 인출 + 확정 연금
+        let realTotalMonthly = nominalTotalMonthly / inflationDiscountFactor; // 실질 구매력 체감액
+
+        // 화면 출력
+        document.getElementById('topPrincipal').innerText = Math.round(totalPrincipal / 10000).toLocaleString() + '만 원';
+        document.getElementById('topTax').innerText = Math.round(totalTaxRefund / 10000).toLocaleString() + '만 원';
+        
+        let assetFormatted = totalFinalValue > 10000000000 ? 
+            (totalFinalValue / 100000000000).toFixed(2) + '조 원' : 
+            Math.round(totalFinalValue / 100000000).toLocaleString() + '억 원';
+            
+        document.getElementById('topAsset').innerText = assetFormatted;
+        document.getElementById('topMonthly').innerText = Math.round(realTotalMonthly / 10000).toLocaleString() + '만 원 / 월';
+        
+        document.getElementById('resultSummary').style.display = 'flex';
+    }
+</script>
+
+</body>
+</html>
